@@ -1,0 +1,41 @@
+- content_for :title, "#{@user.username} OTP Setup"
+
+.row.justify-content-center
+  .col-12.col-xl-10
+    .card.border-0.shadow-sm.otp-card
+      .card-body.p-4.p-lg-5
+        .row.g-4.align-items-center
+          .col-12.col-lg-6
+            p.text-uppercase.small.fw-semibold.text-secondary.mb-2 OTP Setup
+            h2.h3.mb-3 = @user.username
+            p.text-secondary.mb-4
+              | Authenticator アプリで QR を読み取るか、シークレットを手入力してください。
+
+            .vstack.gap-3
+              .otp-detail
+                .small.text-secondary.mb-1 Issuer
+                .fw-semibold = @user.totp_issuer
+
+              .otp-detail
+                .small.text-secondary.mb-1 Account
+                .fw-semibold = @user.username
+
+              .otp-detail
+                .small.text-secondary.mb-1 TOTP Secret
+                code.user-select-all = @user.totp_secret
+
+              .otp-detail
+                .small.text-secondary.mb-1 Provisioning URI
+                code.small.user-select-all.word-break-all = @user.provisioning_uri
+
+            .d-flex.flex-wrap.gap-2.mt-4
+              = link_to totp_qr_user_path(@user), class: "btn btn-dark", target: "_blank", rel: "noopener" do
+                i.fa-solid.fa-qrcode.me-2
+                | Open QR Only
+              = link_to users_path, class: "btn btn-outline-secondary" do
+                i.fa-solid.fa-arrow-left.me-2
+                | Back
+
+          .col-12.col-lg-6
+            .qr-panel.mx-auto
+              == @qr_svg

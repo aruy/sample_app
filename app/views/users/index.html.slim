@@ -1,0 +1,69 @@
+- content_for :title, "OTP Users"
+
+.row.g-4.mb-4
+  .col-12.col-xl-8
+    .card.border-0.shadow-sm.metric-card
+      .card-body.p-4
+        .d-flex.justify-content-between.align-items-start.gap-3
+          div
+            p.text-uppercase.small.fw-semibold.text-secondary.mb-2 OTP Overview
+            h2.h3.mb-2 User Provisioning
+            p.text-secondary.mb-0 Authenticator アプリ向け QR の参照、TOTP secret の確認、OTP 利用状況のチェックができます。
+          .icon-badge
+            i.fa-solid.fa-user-shield
+        .row.g-3.mt-1
+          .col-12.col-md-4
+            .stat-tile
+              .small.text-secondary Registered Users
+              .display-6.fw-bold.mb-0 = @users.count
+          .col-12.col-md-4
+            .stat-tile
+              .small.text-secondary Unused OTP State
+              .display-6.fw-bold.mb-0 = @users.count { |user| user.last_otp_timestamp.zero? }
+          .col-12.col-md-4
+            .stat-tile
+              .small.text-secondary QR Ready
+              .display-6.fw-bold.mb-0 = @users.count { |user| user.totp_secret.present? }
+  .col-12.col-xl-4
+    .card.border-0.shadow-sm.metric-card.h-100
+      .card-body.p-4
+        p.text-uppercase.small.fw-semibold.text-secondary.mb-2 Internal API
+        h2.h4.mb-3 RADIUS Endpoint
+        p.text-secondary.small.mb-3 POST `/api/v1/auth/radius`
+        .otp-detail.small
+          div.fw-semibold.mb-1 Required Header
+          code.user-select-all Authorization: Bearer &lt;API_BEARER_TOKEN&gt;
+
+.card.border-0.shadow-sm
+  .card-body.p-4
+    .d-flex.justify-content-between.align-items-start.gap-3.mb-4
+      div
+        p.text-uppercase.small.fw-semibold.text-secondary.mb-2 Internal Users
+        h2.h3.mb-2 OTP QR Directory
+        p.text-secondary.mb-0 TOTP セットアップ用の QR をユーザーごとに参照できます。
+
+    - if @users.any?
+      .table-responsive
+        table.table.align-middle.mb-0
+          thead
+            tr
+              th Username
+              th TOTP Secret
+              th Last OTP Timestamp
+              th.text-end Actions
+          tbody
+            - @users.each do |user|
+              tr
+                td.fw-semibold = user.username
+                td
+                  code.small = truncate(user.totp_secret, length: 12)
+                td.text-secondary = user.last_otp_timestamp
+                td.text-end
+                  = link_to user_path(user), class: "btn btn-outline-dark btn-sm" do
+                    i.fa-solid.fa-qrcode.me-2
+                    | View OTP QR
+    - else
+      .text-center.py-4
+        i.fa-regular.fa-user.fa-2x.text-secondary.mb-3
+        h3.h5 No users yet
+        p.text-secondary.mb-0 Create a user record to display a TOTP QR code.

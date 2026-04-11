@@ -1,0 +1,39 @@
+doctype html
+html
+  head
+    title = content_for(:title) || "OTP Admin"
+    meta name="viewport" content="width=device-width,initial-scale=1"
+    meta name="apple-mobile-web-app-capable" content="yes"
+    meta name="application-name" content="OTP Admin"
+    meta name="mobile-web-app-capable" content="yes"
+    = csrf_meta_tags
+    = csp_meta_tag
+    = yield :head
+    link rel="icon" href="/icon.png" type="image/png"
+    link rel="icon" href="/icon.svg" type="image/svg+xml"
+    link rel="apple-touch-icon" href="/icon.png"
+    = stylesheet_link_tag :app, "data-turbo-track": "reload"
+    = javascript_include_tag "application", "data-turbo-track": "reload", type: "module"
+  body.app-shell
+    header.hero-header.py-4.py-lg-5
+      .container
+        .hero-surface.p-4.p-lg-5
+          .d-flex.flex-column.flex-lg-row.justify-content-between.align-items-lg-center.gap-3
+            div
+              p.text-uppercase.small.fw-semibold.tracking-wide.mb-2 Internal Security Console
+              h1.display-6.fw-bold.mb-2 OTP Provisioning Dashboard
+              p.lead.mb-0 FreeRADIUS 連携用のユーザー管理、QR 参照、認証バックエンド確認をひとつにまとめた内部向け画面です。
+            .d-flex.gap-2
+              = link_to users_path, class: "btn btn-outline-light btn-lg" do
+                i.fa-solid.fa-qrcode.me-2
+                | OTP Users
+              span.btn.btn-warning.btn-lg.shadow-sm
+                i.fa-solid.fa-shield-halved.me-2
+                | RADIUS API
+    main.container.pb-5
+      - flash.each do |type, message|
+        .alert class=flash_class(type)
+          .d-flex.align-items-center.gap-2
+            i.fa-solid.fa-circle-info
+            span = message
+      = yield

@@ -1,0 +1,107 @@
+:root {
+  --app-ink: #12263f;
+  --app-muted: #5b6b80;
+  --app-surface: #ffffff;
+  --app-border: rgba(18, 38, 63, 0.08);
+  --app-accent: #ffb703;
+  --app-accent-strong: #fb8500;
+  --app-night: #0f172a;
+  --app-bg-1: #f8fbff;
+  --app-bg-2: #eef4ff;
+}
+
+body.app-shell {
+  min-height: 100vh;
+  color: var(--app-ink);
+  background:
+    radial-gradient(circle at top left, rgba(255, 183, 3, 0.18), transparent 30%),
+    linear-gradient(180deg, var(--app-bg-2) 0%, var(--app-bg-1) 30%, #fff 100%);
+}
+
+.hero-header {
+  position: relative;
+}
+
+.hero-surface {
+  color: #fff;
+  background:
+    linear-gradient(135deg, rgba(15, 23, 42, 0.97), rgba(29, 78, 216, 0.88)),
+    linear-gradient(135deg, var(--app-night), #1d4ed8);
+  border-radius: 28px;
+  box-shadow: 0 30px 60px rgba(15, 23, 42, 0.22);
+}
+
+.tracking-wide {
+  letter-spacing: 0.18em;
+}
+
+.metric-card,
+.sidebar-card,
+.form-card,
+.empty-state,
+.otp-card {
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+}
+
+.icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  font-size: 1.25rem;
+  color: var(--app-night);
+  background: linear-gradient(135deg, #ffd166, #ffb703);
+  border-radius: 1rem;
+}
+
+.stat-tile {
+  height: 100%;
+  padding: 1rem;
+  background: linear-gradient(180deg, rgba(238, 244, 255, 0.9), rgba(255, 255, 255, 0.95));
+  border: 1px solid var(--app-border);
+  border-radius: 18px;
+}
+
+.metric-card,
+.sidebar-card,
+.form-card,
+.empty-state,
+.otp-card {
+  border: 1px solid var(--app-border);
+}
+
+.form-control,
+.form-select {
+  border-color: rgba(18, 38, 63, 0.12);
+  padding: 0.85rem 1rem;
+}
+
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+  border-color: rgba(251, 133, 0, 0.45);
+  box-shadow: 0 0 0 0.25rem rgba(255, 183, 3, 0.18);
+}
+
+.alert {
+  border: 0;
+  border-radius: 18px;
+  box-shadow: 0 18px 35px rgba(15, 23, 42, 0.08);
+}
+
+@media (max-width: 991px) {
+  .hero-surface {
+    border-radius: 22px;
+  }
+
+  .metric-card,
+  .sidebar-card,
+  .form-card,
+  .empty-state,
+  .otp-card {
+    border-radius: 20px;
+  }
+}

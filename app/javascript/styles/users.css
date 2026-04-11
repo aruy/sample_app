@@ -1,0 +1,22 @@
+.otp-card {
+  background: linear-gradient(135deg, #fffdf7 0%, #f6f7fb 100%);
+}
+
+.otp-detail {
+  padding: 0.9rem 1rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.qr-panel {
+  max-width: 24rem;
+  padding: 1.25rem;
+  border-radius: 1.5rem;
+  background: #ffffff;
+  box-shadow: 0 1rem 2.5rem rgba(17, 24, 39, 0.08);
+}
+
+.word-break-all {
+  word-break: break-all;
+}
