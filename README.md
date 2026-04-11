@@ -1,9 +1,68 @@
-# OTP Provisioning And RADIUS Backend
+# VPN認証基盤（SoftEther + FreeRADIUS + Rails API + AD + TOTP）
 
-Active Directory 認証と TOTP を組み合わせて、VPN 接続向けの認証基盤を提供する Rails アプリです。  
-FreeRADIUS の `rlm_rest` から呼ばれる通常認証 API と、iOS アプリ向けの TOTP 初期登録 API、さらに内部運用向けの QR 確認画面をまとめています。
+SoftEther VPN と FreeRADIUS を用いた VPN 接続に対し、Active Directory 認証と TOTP を組み合わせた認証基盤を提供する Rails アプリです。  
+認証ロジックを Rails API に集約することで、AD による ID / パスワード認証、TOTP による二要素認証、OTP リプレイ攻撃対策、iOS アプリとの連携を一元的に扱います。
 
 ## Overview
+
+本プロジェクトでは、VPN は入口、認証の本体は Rails に置く構成を採用しています。  
+FreeRADIUS の `rlm_rest` から Rails API を呼び出し、AD 認証と OTP 検証を組み合わせて判定します。
+
+実現していること:
+
+- AD による ID / パスワード認証
+- TOTP による二要素認証
+- OTP リプレイ攻撃対策
+- iOS アプリ向けの TOTP 初期登録
+- 内部運用向けの QR 確認画面
+
+## System Architecture
+
+```text
+[iOS接続アプリ]
+  ├ ID/PW入力
+  ├ TOTP生成
+  └ password + otp を送信
+        │
+        ▼
+[SoftEther VPN Server]
+        │
+        ▼
+[FreeRADIUS (rlm_rest)]
+        │
+        ▼
+[Rails API]
+  ├ AD認証（LDAP bind）
+  ├ TOTP検証（rotp）
+  └ リプレイ防止
+        │
+        ├── [Active Directory]
+        └── [PostgreSQL(users)]
+```
+
+## Authentication Model
+
+### 2要素認証
+
+- 第1要素: AD パスワード
+- 第2要素: TOTP（6桁）
+
+### クライアント側仕様
+
+- OTP はユーザーに手入力させない
+- iOS アプリ内部で TOTP を生成する
+- VPN 接続時は `password + otp` を結合して送信する
+
+例:
+
+```text
+password: MyPassw0rd
+otp:      123456
+
+送信値: MyPassw0rd123456
+```
+
+## Authentication Flows
 
 このアプリは 2 つの認証フローを分離して扱います。
 
@@ -15,6 +74,7 @@ FreeRADIUS の `rlm_rest` から呼ばれる通常認証 API と、iOS アプリ
 2. Rails 側の `users` レコードを作成または再利用
 3. `totp_secret` を発行または既存値を再利用
 4. `otpauth://` URI を返却
+5. iOS アプリ側で Keychain などに secret を保存
 
 ### 2. VPN 接続時の通常認証
 
@@ -27,6 +87,30 @@ VPN 接続時は FreeRADIUS 経由で `POST /api/v1/auth/radius` を呼び出し
 5. TOTP を検証
 6. `last_otp_timestamp` を更新してリプレイを防止
 
+通常接続の全体像:
+
+```text
+1. iOSアプリ
+   ID/PW入力
+   OTP生成
+
+2. SoftEther
+   接続受付
+
+3. FreeRADIUS
+   RESTでRails API呼び出し
+
+4. Rails API
+   ├ password+otp分離
+   ├ AD認証
+   ├ OTP検証
+   └ リプレイ防止
+
+5. FreeRADIUS
+   200 → Accept
+   401 → Reject
+```
+
 ## Main Endpoints
 
 - `POST /api/v1/totp/setup`
@@ -34,6 +118,26 @@ VPN 接続時は FreeRADIUS 経由で `POST /api/v1/auth/radius` を呼び出し
 - `GET /users`
 - `GET /users/:id`
 - `GET /users/:id/totp_qr`
+
+## Design Principles
+
+### 責務分離
+
+| コンポーネント | 役割 |
+| --- | --- |
+| iOSアプリ | 入力・OTP生成 |
+| SoftEther | VPN入口 |
+| FreeRADIUS | 認証中継 |
+| Rails API | 認証ロジック |
+| AD | パスワード認証 |
+| DB | OTP管理 |
+
+### なぜ Rails API を認証の中心に置くのか
+
+- OTP 管理を柔軟に実装できる
+- 初期登録フローを提供できる
+- ログや監査ポイントを集約しやすい
+- 将来的な QR 発行や再登録 API などに拡張しやすい
 
 ## API Specifications
 
@@ -173,6 +277,14 @@ Failure responses:
 
 `active` が `false` のユーザーは通常認証の対象外です。
 
+| カラム | 説明 |
+| --- | --- |
+| `username` | ADユーザーID |
+| `totp_secret` | TOTPシークレット |
+| `last_otp_timestamp` | リプレイ対策用タイムスタンプ |
+| `totp_registered_at` | 登録日時 |
+| `active` | 有効フラグ |
+
 ## Environment Variables
 
 ### Active Directory / LDAP
@@ -198,6 +310,9 @@ Failure responses:
 - Ruby 3.x
 - Rails 8
 - PostgreSQL
+- FreeRADIUS (`rlm_rest`)
+- SoftEther VPN
+- Active Directory (LDAP)
 - `net-ldap`
 - `rotp`
 - `rqrcode`
@@ -250,3 +365,36 @@ request spec と service spec で、TOTP 初期登録 API と RADIUS 認証 API 
 - `POST /api/v1/totp/setup` は外部公開しない
 - LDAP は LDAPS または StartTLS を使う
 - HTTPS 経由でのみ利用する
+
+### リプレイ対策
+
+TOTP 検証では `last_otp_timestamp` を用いて、同じ OTP の再利用を防ぎます。
+
+```ruby
+totp.verify(
+  otp,
+  after: last_otp_timestamp,
+  drift_behind: 30,
+  drift_ahead: 30
+)
+```
+
+### アクセス制御
+
+- Rails API は内部ネットワーク限定での運用を前提とする
+- RADIUS 認証 API は FreeRADIUS からの呼び出しを想定する
+- `POST /api/v1/auth/radius` は Bearer トークンで保護する
+
+## Operational Notes
+
+- TOTP は時刻同期に依存するため、サーバー側で NTP を必須とする
+- 端末変更時の OTP 再登録フローは別 API として追加予定
+- Rails API 障害時は FreeRADIUS 側で認証不可となる
+
+## Future Work
+
+- QR 発行 API の拡張
+- OTP 再発行 / 再登録 API
+- 管理画面
+- ロックアウト制御
+- 監査ログ
