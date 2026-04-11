@@ -15,22 +15,49 @@ html
     = stylesheet_link_tag :app, "data-turbo-track": "reload"
     = javascript_include_tag "application", "data-turbo-track": "reload", type: "module"
   body.app-shell
-    header.hero-header.py-4.py-lg-5
-      .container
-        .hero-surface.p-4.p-lg-5
-          .d-flex.flex-column.flex-lg-row.justify-content-between.align-items-lg-center.gap-3
-            div
-              p.text-uppercase.small.fw-semibold.tracking-wide.mb-2 Internal Security Console
-              h1.display-6.fw-bold.mb-2 OTP Provisioning Dashboard
-              p.lead.mb-0 FreeRADIUS 連携用のユーザー管理、QR 参照、認証バックエンド確認をひとつにまとめた内部向け画面です。
-            .d-flex.gap-2
-              = link_to users_path, class: "btn btn-outline-light btn-lg" do
+    nav.app-navbar.navbar.navbar-expand-lg
+      .container-fluid.app-shell-container
+        = link_to root_path, class: "navbar-brand app-brand" do
+          span.app-brand-mark
+            i.fa-solid.fa-shield-halved
+          span
+            span.app-brand-title OTP Admin
+            span.app-brand-sub Internal Security Console
+        button.navbar-toggler.border-0.shadow-none type="button" data-bs-toggle="collapse" data-bs-target="#appNavbar" aria-controls="appNavbar" aria-expanded="false" aria-label="Toggle navigation"
+          span.navbar-toggler-icon
+        .collapse.navbar-collapse#appNavbar
+          ul.navbar-nav.me-auto.mb-2.mb-lg-0.app-nav
+            li.nav-item
+              = link_to users_path, class: "nav-link #{current_page?(users_path) || current_page?(root_path) ? 'active' : ''}" do
+                i.fa-solid.fa-users-rectangle.me-2
+                | Users
+            li.nav-item
+              = link_to users_path, class: "nav-link #{request.path.start_with?('/users') ? 'active' : ''}" do
                 i.fa-solid.fa-qrcode.me-2
-                | OTP Users
-              span.btn.btn-warning.btn-lg.shadow-sm
-                i.fa-solid.fa-shield-halved.me-2
-                | RADIUS API
-    main.container.pb-5
+                | OTP Directory
+            li.nav-item
+              span.nav-link.disabled
+                i.fa-solid.fa-shield.me-2
+                | Audit & Controls
+          .app-nav-meta
+            .app-meta-chip
+              span.app-meta-label Endpoint
+              code POST /api/v1/auth/radius
+    header.app-page-header
+      .container-fluid.app-shell-container
+        .app-page-header__inner
+          div
+            p.text-uppercase.small.fw-semibold.tracking-wide.text-secondary.mb-2 Security Operations
+            h1.h3.fw-semibold.mb-2 = content_for?(:title) ? yield(:title) : "OTP Provisioning Dashboard"
+            p.text-secondary.mb-0 FreeRADIUS 連携用のユーザー管理、QR 参照、認証バックエンド確認をひとつにまとめた内部向け画面です。
+          .app-page-actions
+            = link_to users_path, class: "btn btn-outline-dark" do
+              i.fa-solid.fa-users.me-2
+              | Users
+            span.btn.btn-light.app-page-status
+              i.fa-solid.fa-shield-halved.me-2
+              | Internal Only
+    main.container-fluid.app-shell-container.pb-5
       - flash.each do |type, message|
         .alert class=flash_class(type)
           .d-flex.align-items-center.gap-2
