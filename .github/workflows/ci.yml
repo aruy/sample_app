@@ -85,7 +85,6 @@ jobs:
         run: bin/rails db:test:prepare && bundle exec rspec
 
   system-test:
-    if: ${{ hashFiles('test/system/**/*_test.rb') != '' }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -117,7 +116,12 @@ jobs:
           RAILS_ENV: test
           # RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
           # REDIS_URL: redis://localhost:6379/0
-        run: bin/rails db:test:prepare test:system
+        run: |
+          if [ -d test/system ] && find test/system -name '*_test.rb' -print -quit | grep -q .; then
+            bin/rails db:test:prepare test:system
+          else
+            echo "No system tests found. Skipping."
+          fi
 
       - name: Keep screenshots from failed system tests
         uses: actions/upload-artifact@v4
