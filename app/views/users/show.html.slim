@@ -1,13 +1,18 @@
 - content_for :title, "#{@user.username} OTP Setup"
 
-.row.justify-content-center
+.row.g-4.justify-content-center
   .col-12.col-xl-10
     .card.border-0.shadow-sm.otp-card
       .card-body.p-4.p-lg-5
         .row.g-4.align-items-center
           .col-12.col-lg-6
             p.text-uppercase.small.fw-semibold.text-secondary.mb-2 OTP Setup
-            h2.h3.mb-3 = @user.username
+            .d-flex.flex-wrap.align-items-center.gap-2.mb-3
+              h2.h3.mb-0 = @user.username
+              - if @user.active?
+                span.audit-badge.audit-badge--success active
+              - else
+                span.audit-badge.audit-badge--failure inactive
             p.text-secondary.mb-4
               | Authenticator アプリで QR を読み取るか、シークレットを手入力してください。
 
@@ -28,6 +33,18 @@
                 .small.text-secondary.mb-1 Provisioning URI
                 code.small.user-select-all.word-break-all = @user.provisioning_uri
 
+              .otp-detail
+                .small.text-secondary.mb-1 Failed Attempts
+                .fw-semibold = @user.failed_auth_attempts_count
+
+              .otp-detail
+                .small.text-secondary.mb-1 Last Success
+                .fw-semibold = @user.last_auth_success_at.present? ? l(@user.last_auth_success_at, format: :short) : "-"
+
+              .otp-detail
+                .small.text-secondary.mb-1 Last Failure
+                .fw-semibold = @user.last_failed_auth_at.present? ? l(@user.last_failed_auth_at, format: :short) : "-"
+
             .d-flex.flex-wrap.gap-2.mt-4
               = link_to totp_qr_user_path(@user), class: "btn btn-dark", target: "_blank", rel: "noopener" do
                 i.fa-solid.fa-qrcode.me-2
@@ -39,3 +56,34 @@
           .col-12.col-lg-6
             .qr-panel.mx-auto
               = sanitize(@qr_svg, tags: %w[svg path], attributes: %w[xmlns xmlns:xlink xmlns:ev version viewBox width height fill d transform shape-rendering role aria-labelledby])
+
+  .col-12.col-xl-10
+    .card.border-0.shadow-sm.metric-card
+      .card-body.p-4
+        .d-flex.justify-content-between.align-items-start.gap-3.mb-3
+          div
+            p.text-uppercase.small.fw-semibold.text-secondary.mb-2 Audit Trail
+            h2.h4.mb-1 Recent Events
+            p.text-secondary.mb-0 このユーザーに対する直近の認証イベントです。
+
+        - if @recent_auth_events.any?
+          .table-responsive
+            table.table.table-sm.align-middle.audit-table.mb-0
+              thead
+                tr
+                  th Outcome
+                  th Endpoint
+                  th Detail
+                  th IP
+                  th Time
+              tbody
+                - @recent_auth_events.each do |event|
+                  tr
+                    td
+                      span.audit-badge class="audit-badge--#{event.outcome.to_s.parameterize(separator: '-')}" = event.outcome
+                    td.small = event.endpoint
+                    td.small.text-secondary = event.detail.presence || "-"
+                    td.small = event.ip_address
+                    td.small.text-secondary = l(event.created_at, format: :short)
+        - else
+          p.text-secondary.mb-0 No recent events for this user.

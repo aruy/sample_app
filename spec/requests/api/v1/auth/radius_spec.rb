@@ -2,6 +2,14 @@ require "rails_helper"
 
 RSpec.describe "POST /api/v1/auth/radius", type: :request do
   let(:token) { "radius-token" }
+  let!(:user) do
+    User.create!(
+      username: "nakashima",
+      totp_secret: ROTP::Base32.random_base32,
+      last_otp_timestamp: 0,
+      active: true
+    )
+  end
   let(:headers) do
     {
       "CONTENT_TYPE" => "application/json",
@@ -24,6 +32,7 @@ RSpec.describe "POST /api/v1/auth/radius", type: :request do
 
     expect(response).to have_http_status(:ok)
     expect(JSON.parse(response.body)).to eq("status" => "success")
+    expect(AuthAuditLog.last&.outcome).to eq("success")
   end
 
   it "returns 401 when bearer token is missing" do
@@ -74,6 +83,8 @@ RSpec.describe "POST /api/v1/auth/radius", type: :request do
          headers: headers
 
     expect(response).to have_http_status(:unauthorized)
+    expect(user.reload.failed_auth_attempts_count).to eq(1)
+    expect(AuthAuditLog.last&.outcome).to eq("failure")
   end
 
   it "returns 401 when otp verification fails" do
@@ -96,5 +107,29 @@ RSpec.describe "POST /api/v1/auth/radius", type: :request do
          headers: headers
 
     expect(response).to have_http_status(:unauthorized)
+  end
+
+  it "returns 429 after too many recent failures" do
+    5.times do
+      AuthAuditLog.create!(
+        endpoint: "api/v1/auth/radius",
+        username: user.username,
+        ip_address: "127.0.0.1",
+        outcome: "failure",
+        detail: "Authentication failed",
+        status_code: 401
+      )
+    end
+
+    post "/api/v1/auth/radius",
+         params: { username: user.username, password: "MyPassw0rd123456" }.to_json,
+         headers: headers
+
+    expect(response).to have_http_status(:too_many_requests)
+    expect(JSON.parse(response.body)).to eq(
+      "status" => "error",
+      "message" => "Too many attempts. Try again later."
+    )
+    expect(AuthAuditLog.last&.outcome).to eq("rate_limited")
   end
 end

@@ -24,6 +24,7 @@ Rails.application.routes.draw do
 
       namespace :totp do
         post :setup, to: "setup#create"
+        post :reissue, to: "reissue#create"
       end
     end
   end

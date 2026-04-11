@@ -102,4 +102,28 @@ RSpec.describe "POST /api/v1/totp/setup", type: :request do
     expect(response).to have_http_status(:ok)
     expect(JSON.parse(response.body).dig("data", "username")).to eq("nakashima")
   end
+
+  it "returns 429 after too many recent failures" do
+    5.times do
+      AuthAuditLog.create!(
+        endpoint: "api/v1/totp/setup",
+        username: "nakashima",
+        ip_address: "127.0.0.1",
+        outcome: "failure",
+        detail: "Authentication failed",
+        status_code: 401
+      )
+    end
+
+    post "/api/v1/totp/setup",
+         params: { username: "nakashima", password: "MyPassw0rd" }.to_json,
+         headers: headers
+
+    expect(response).to have_http_status(:too_many_requests)
+    expect(JSON.parse(response.body)).to eq(
+      "status" => "error",
+      "message" => "Too many attempts. Try again later."
+    )
+    expect(AuthAuditLog.last&.outcome).to eq("rate_limited")
+  end
 end

@@ -14,6 +14,10 @@ FreeRADIUS の `rlm_rest` から Rails API を呼び出し、AD 認証と OTP �
 - TOTP による二要素認証
 - OTP リプレイ攻撃対策
 - iOS アプリ向けの TOTP 初期登録
+- TOTP 再登録
+- 認証失敗回数の記録
+- 簡易レート制限
+- 監査ログ記録
 - 内部運用向けの QR 確認画面
 
 ## System Architecture
@@ -114,6 +118,7 @@ VPN 接続時は FreeRADIUS 経由で `POST /api/v1/auth/radius` を呼び出し
 ## Main Endpoints
 
 - `POST /api/v1/totp/setup`
+- `POST /api/v1/totp/reissue`
 - `POST /api/v1/auth/radius`
 - `GET /users`
 - `GET /users/:id`
@@ -172,6 +177,71 @@ Success response:
   "data": {
     "username": "nakashima",
     "otpauth_uri": "otpauth://totp/YourService:nakashima?secret=BASE32SECRET&issuer=YourService",
+    "issuer": "YourService"
+  }
+}
+```
+
+Failure responses:
+
+- `401 Unauthorized`
+
+```json
+{
+  "status": "failure",
+  "message": "Authentication failed"
+}
+```
+
+- `400 Bad Request`
+
+```json
+{
+  "status": "error",
+  "message": "Invalid request"
+}
+```
+
+- `503 Service Unavailable`
+
+```json
+{
+  "status": "error",
+  "message": "Internal error"
+}
+```
+
+### `POST /api/v1/totp/reissue`
+
+端末変更や authenticator アプリ再設定時の再登録 API です。AD 認証に成功した場合、既存の `totp_secret` を新しい値にローテーションし、再登録用の `otpauth://` URI を返します。
+
+Headers:
+
+```http
+Content-Type: application/json
+```
+
+Request body:
+
+```json
+{
+  "username": "nakashima",
+  "password": "MyPassw0rd"
+}
+```
+
+- `username`: AD の `sAMAccountName`
+- `password`: AD の本来のログインパスワード
+
+Success response:
+
+```json
+{
+  "status": "success",
+  "message": "TOTP secret reissued",
+  "data": {
+    "username": "nakashima",
+    "otpauth_uri": "otpauth://totp/YourService:nakashima?secret=NEWBASE32SECRET&issuer=YourService",
     "issuer": "YourService"
   }
 }
@@ -285,6 +355,17 @@ Failure responses:
 | `totp_registered_at` | 登録日時 |
 | `active` | 有効フラグ |
 
+`auth_audit_logs` テーブルは認証試行の監査情報を保持します。
+
+| カラム | 説明 |
+| --- | --- |
+| `endpoint` | 呼び出し先 API |
+| `username` | 対象ユーザー名 |
+| `ip_address` | リクエスト元 IP |
+| `outcome` | `success` / `failure` / `bad_request` / `invalid_token` / `rate_limited` など |
+| `detail` | 補足理由 |
+| `status_code` | HTTP ステータス |
+
 ## Environment Variables
 
 ### Active Directory / LDAP
@@ -305,6 +386,38 @@ Failure responses:
 
 `TOTP_ISSUER` 未設定時は `RADIUS Auth Backend` を使用します。
 
+### Database
+
+- `DB_HOST`
+- `DB_PORT`
+- `DB_NAME`
+- `DB_TEST_NAME`
+
+未設定時は以下を使います。
+
+- `DB_HOST=127.0.0.1`
+- `DB_PORT=5432`
+- `DB_NAME=sample_app_development`
+- `DB_TEST_NAME=sample_app_test`
+
+### Minimal local example
+
+```bash
+export AD_HOST=ad.example.local
+export AD_PORT=636
+export AD_DOMAIN=example.local
+export LDAP_ENCRYPTION=simple_tls
+export LDAP_VERIFY_CERT=false
+
+export API_BEARER_TOKEN=dev-radius-token
+export TOTP_ISSUER="RADIUS Auth Backend"
+
+export DB_HOST=127.0.0.1
+export DB_PORT=5432
+export DB_NAME=sample_app_development
+export DB_TEST_NAME=sample_app_test
+```
+
 ## Stack
 
 - Ruby 3.x
@@ -318,16 +431,46 @@ Failure responses:
 - `rqrcode`
 - RSpec
 
-## Setup
+## Prerequisites
+
+- Ruby 3.x
+- PostgreSQL 15 以降
+- Node.js 22
+- `pnpm` 10.x
+
+PostgreSQL には `postgres` ユーザー / `password` パスワードを前提に接続します。必要に応じて [config/database.yml](/home/nakaj/src/sample_app/config/database.yml) に合わせてローカル DB を準備してください。
+
+## Local Setup
+
+### 1. Install dependencies
 
 ```bash
 bundle install
-bundle exec rails db:create
-bundle exec rails db:migrate
-bundle exec rails db:migrate RAILS_ENV=test
-bundle exec rails db:seed
+pnpm install
+```
+
+### 2. Prepare database
+
+```bash
+bin/rails db:create
+bin/rails db:migrate
+RAILS_ENV=test bin/rails db:create db:migrate
+bin/rails db:seed
+```
+
+### 3. Build frontend assets
+
+```bash
+pnpm build
+```
+
+### 4. Start the app
+
+```bash
 bin/rails server
 ```
+
+ブラウザで `http://127.0.0.1:3000` を開くと、内部向けの OTP 管理画面を確認できます。
 
 ## Seed Data
 
@@ -337,20 +480,66 @@ bin/rails server
 - `sato`
 - `suzuki`
 
-## Test
+## Local Verification
+
+### OTP setup API
 
 ```bash
+curl -X POST http://127.0.0.1:3000/api/v1/totp/setup \
+  -H "Content-Type: application/json" \
+  -d '{"username":"nakashima","password":"MyPassw0rd"}'
+```
+
+### OTP reissue API
+
+```bash
+curl -X POST http://127.0.0.1:3000/api/v1/totp/reissue \
+  -H "Content-Type: application/json" \
+  -d '{"username":"nakashima","password":"MyPassw0rd"}'
+```
+
+### RADIUS auth API
+
+```bash
+curl -X POST http://127.0.0.1:3000/api/v1/auth/radius \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer dev-radius-token" \
+  -d '{"username":"nakashima","password":"MyPassw0rd123456"}'
+```
+
+## Test / CI
+
+```bash
+pnpm build
+bin/rubocop
+CI=1 bin/brakeman --no-pager
 bundle exec rspec
 ```
 
-request spec と service spec で、TOTP 初期登録 API と RADIUS 認証 API をカバーしています。
+request spec と service spec で、TOTP 初期登録 API、再登録 API、RADIUS 認証 API をカバーしています。
+
+GitHub Actions では次を実行します。
+
+- Brakeman
+- RuboCop
+- RSpec
+- system test が存在する場合のみ `test:system`
+
+## Security Controls
+
+- 各認証 API の結果を `auth_audit_logs` に記録
+- 既存ユーザーには `failed_auth_attempts_count` を保持
+- 直近 10 分で同一 username または同一 IP の失敗が 5 回以上ある場合は `429 Too Many Requests`
+- 成功時は `failed_auth_attempts_count` をリセットし、最終成功時刻を更新
 
 ## Important Files
 
 - [app/controllers/api/v1/totp/setup_controller.rb](/home/nakaj/src/sample_app/app/controllers/api/v1/totp/setup_controller.rb)
+- [app/controllers/api/v1/totp/reissue_controller.rb](/home/nakaj/src/sample_app/app/controllers/api/v1/totp/reissue_controller.rb)
 - [app/controllers/api/v1/auth/radius_controller.rb](/home/nakaj/src/sample_app/app/controllers/api/v1/auth/radius_controller.rb)
 - [app/controllers/users_controller.rb](/home/nakaj/src/sample_app/app/controllers/users_controller.rb)
 - [app/services/totp_setup_service.rb](/home/nakaj/src/sample_app/app/services/totp_setup_service.rb)
+- [app/services/totp_reissue_service.rb](/home/nakaj/src/sample_app/app/services/totp_reissue_service.rb)
 - [app/services/radius_authentication_service.rb](/home/nakaj/src/sample_app/app/services/radius_authentication_service.rb)
 - [app/services/ad_authenticator.rb](/home/nakaj/src/sample_app/app/services/ad_authenticator.rb)
 - [app/services/totp_verifier.rb](/home/nakaj/src/sample_app/app/services/totp_verifier.rb)
@@ -388,13 +577,14 @@ totp.verify(
 ## Operational Notes
 
 - TOTP は時刻同期に依存するため、サーバー側で NTP を必須とする
-- 端末変更時の OTP 再登録フローは別 API として追加予定
+- 端末変更時は `POST /api/v1/totp/reissue` で secret を再発行する
 - Rails API 障害時は FreeRADIUS 側で認証不可となる
+- `auth_audit_logs` は定期的にアーカイブまたは削除方針を決める
+- レート制限は簡易実装のため、本番では Redis などを使う集中管理も検討する
 
 ## Future Work
 
 - QR 発行 API の拡張
-- OTP 再発行 / 再登録 API
 - 管理画面
 - ロックアウト制御
-- 監査ログ
+- 監査ログの可視化

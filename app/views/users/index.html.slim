@@ -18,12 +18,12 @@
               .display-6.fw-bold.mb-0 = @users.count
           .col-12.col-md-4
             .stat-tile
-              .small.text-secondary Unused OTP State
-              .display-6.fw-bold.mb-0 = @users.count { |user| user.last_otp_timestamp.zero? }
+              .small.text-secondary Active Alerts
+              .display-6.fw-bold.mb-0 = @users_with_failures.count
           .col-12.col-md-4
             .stat-tile
-              .small.text-secondary QR Ready
-              .display-6.fw-bold.mb-0 = @users.count { |user| user.totp_secret.present? }
+              .small.text-secondary Recent Successes
+              .display-6.fw-bold.mb-0 = @users.count { |user| user.last_auth_success_at.present? }
   .col-12.col-xl-4
     .card.border-0.shadow-sm.metric-card.h-100
       .card-body.p-4
@@ -33,6 +33,53 @@
         .otp-detail.small
           div.fw-semibold.mb-1 Required Header
           code.user-select-all Authorization: Bearer &lt;API_BEARER_TOKEN&gt;
+
+.row.g-4.mb-4
+  .col-12.col-xl-5
+    .card.border-0.shadow-sm.metric-card.h-100
+      .card-body.p-4
+        p.text-uppercase.small.fw-semibold.text-secondary.mb-2 Operations
+        h2.h4.mb-3 Users Requiring Attention
+        - if @users_with_failures.any?
+          .vstack.gap-3
+            - @users_with_failures.first(5).each do |user|
+              .ops-list-item
+                .d-flex.justify-content-between.align-items-start.gap-3
+                  div
+                    .fw-semibold = user.username
+                    .small.text-secondary
+                      | Failed attempts:
+                      = " #{user.failed_auth_attempts_count}"
+                  = link_to "View", user_path(user), class: "btn btn-outline-dark btn-sm"
+                - if user.last_failed_auth_at.present?
+                  .small.text-secondary.mt-2 = "Last failure: #{l(user.last_failed_auth_at, format: :short)}"
+        - else
+          p.text-secondary.mb-0 No active authentication alerts.
+
+  .col-12.col-xl-7
+    .card.border-0.shadow-sm.metric-card.h-100
+      .card-body.p-4
+        p.text-uppercase.small.fw-semibold.text-secondary.mb-2 Audit Trail
+        h2.h4.mb-3 Recent Authentication Events
+        - if @recent_auth_events.any?
+          .table-responsive
+            table.table.table-sm.align-middle.audit-table.mb-0
+              thead
+                tr
+                  th Endpoint
+                  th User
+                  th Outcome
+                  th Time
+              tbody
+                - @recent_auth_events.each do |event|
+                  tr
+                    td.small = event.endpoint
+                    td = event.username.presence || "-"
+                    td
+                      span.audit-badge class="audit-badge--#{event.outcome.to_s.parameterize(separator: '-')}" = event.outcome
+                    td.small.text-secondary = l(event.created_at, format: :short)
+        - else
+          p.text-secondary.mb-0 No authentication events recorded yet.
 
 .card.border-0.shadow-sm
   .card-body.p-4
@@ -48,16 +95,26 @@
           thead
             tr
               th Username
+              th Status
+              th Failed Attempts
               th TOTP Secret
-              th Last OTP Timestamp
+              th Last Success
+              th Last Failure
               th.text-end Actions
           tbody
             - @users.each do |user|
               tr
                 td.fw-semibold = user.username
                 td
+                  - if user.active?
+                    span.audit-badge.audit-badge--success active
+                  - else
+                    span.audit-badge.audit-badge--failure inactive
+                td = user.failed_auth_attempts_count
+                td
                   code.small = truncate(user.totp_secret, length: 12)
-                td.text-secondary = user.last_otp_timestamp
+                td.text-secondary = user.last_auth_success_at.present? ? l(user.last_auth_success_at, format: :short) : "-"
+                td.text-secondary = user.last_failed_auth_at.present? ? l(user.last_failed_auth_at, format: :short) : "-"
                 td.text-end
                   = link_to user_path(user), class: "btn btn-outline-dark btn-sm" do
                     i.fa-solid.fa-qrcode.me-2

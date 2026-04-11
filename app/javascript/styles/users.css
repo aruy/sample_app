@@ -28,3 +28,47 @@
 .word-break-all {
   word-break: break-all;
 }
+
+.ops-list-item {
+  padding: 0.9rem 1rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.875rem;
+  background: #f9fafb;
+}
+
+.audit-table th {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #6b7280;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.audit-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-transform: capitalize;
+}
+
+.audit-badge--success {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.audit-badge--failure,
+.audit-badge--invalid-token {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.audit-badge--bad-request,
+.audit-badge--service-unavailable,
+.audit-badge--rate-limited {
+  color: #92400e;
+  background: #fef3c7;
+}
