@@ -1,0 +1,10 @@
+#!/bin/bash -e
+
+bundle check || bundle install
+pnpm install --frozen-lockfile
+
+if [ "$1" = "./bin/dev" ] || [ "$1" = "bin/dev" ] || [ "$1" = "./bin/rails" ] || [ "$1" = "bin/rails" ]; then
+  ./bin/rails db:prepare
+fi
+
+exec "$@"

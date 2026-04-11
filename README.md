@@ -472,6 +472,48 @@ bin/rails server
 
 ブラウザで `http://127.0.0.1:3000` を開くと、内部向けの OTP 管理画面を確認できます。
 
+## Docker Setup
+
+Ruby / Node.js / PostgreSQL をローカルに直接入れずに試したい場合は、Docker Compose で起動できます。
+
+### 1. Prepare environment file
+
+```bash
+cp .env.example .env
+```
+
+AD 接続先や Bearer トークンをローカル環境に合わせて必要なら更新します。
+
+### 2. Start services
+
+```bash
+docker compose up --build
+```
+
+初回起動時は `web` コンテナ内で次を自動実行します。
+
+- `bundle install`
+- `pnpm install --frozen-lockfile`
+- `bin/rails db:prepare`
+- `bin/dev`
+
+### 3. Open the app
+
+```text
+http://127.0.0.1:3000
+```
+
+### 4. Common Docker commands
+
+```bash
+docker compose run --rm web bundle exec rspec
+docker compose run --rm web bin/rubocop
+docker compose run --rm web CI=1 bin/brakeman --no-pager
+docker compose down
+```
+
+`docker-compose.yml` は開発向けのため、AD 関連の環境変数にはローカル確認用のダミー既定値を入れています。本番相当の疎通確認をする場合は shell から実値を渡してください。
+
 ## Seed Data
 
 開発用サンプルユーザーが含まれています。

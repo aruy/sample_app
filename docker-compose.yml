@@ -1,0 +1,50 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    volumes:
+      - .:/rails
+      - bundle:/usr/local/bundle
+      - node_modules:/rails/node_modules
+    ports:
+      - "3000:3000"
+    environment:
+      RAILS_ENV: development
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: sample_app_development
+      DB_TEST_NAME: sample_app_test
+      AD_HOST: ${AD_HOST:-ad.example.local}
+      AD_PORT: ${AD_PORT:-636}
+      AD_DOMAIN: ${AD_DOMAIN:-example.local}
+      LDAP_ENCRYPTION: ${LDAP_ENCRYPTION:-simple_tls}
+      LDAP_VERIFY_CERT: ${LDAP_VERIFY_CERT:-false}
+      API_BEARER_TOKEN: ${API_BEARER_TOKEN:-dev-radius-token}
+      TOTP_ISSUER: ${TOTP_ISSUER:-RADIUS Auth Backend}
+    depends_on:
+      db:
+        condition: service_healthy
+    stdin_open: true
+    tty: true
+
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: sample_app_development
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d sample_app_development"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  bundle:
+  node_modules:
+  postgres_data:
