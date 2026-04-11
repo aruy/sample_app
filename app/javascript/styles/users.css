@@ -1,20 +1,28 @@
 .otp-card {
-  background: linear-gradient(135deg, #fffdf7 0%, #f6f7fb 100%);
+  background: #ffffff;
 }
 
 .otp-detail {
   padding: 0.9rem 1rem;
   border: 1px solid #e5e7eb;
-  border-radius: 1rem;
-  background: rgba(255, 255, 255, 0.9);
+  border-radius: 0.875rem;
+  background: #f9fafb;
 }
 
 .qr-panel {
+  width: min(100%, 24rem);
   max-width: 24rem;
   padding: 1.25rem;
-  border-radius: 1.5rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 1rem;
   background: #ffffff;
-  box-shadow: 0 1rem 2.5rem rgba(17, 24, 39, 0.08);
+  box-shadow: 0 8px 20px rgba(17, 24, 39, 0.05);
+}
+
+.qr-panel svg {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 .word-break-all {

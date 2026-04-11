@@ -38,4 +38,4 @@
 
           .col-12.col-lg-6
             .qr-panel.mx-auto
-              = sanitize(@qr_svg, tags: %w[svg path], attributes: %w[xmlns version viewBox width height fill d shape-rendering role aria-labelledby])
+              = sanitize(@qr_svg, tags: %w[svg path], attributes: %w[xmlns xmlns:xlink xmlns:ev version viewBox width height fill d transform shape-rendering role aria-labelledby])
