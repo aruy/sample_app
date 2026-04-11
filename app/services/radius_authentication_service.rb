@@ -51,7 +51,7 @@ class RadiusAuthenticationService
     matches = combined_password.match(PASSWORD_WITH_OTP_FORMAT)
     return unless matches
 
-    [matches[1], matches[2]]
+    [ matches[1], matches[2] ]
   end
 
   def failure

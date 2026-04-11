@@ -2,6 +2,6 @@
 require "rubygems"
 require "bundler/setup"
 
-ARGV.unshift("--ensure-latest")
+ARGV.unshift("--ensure-latest") unless ENV["CI"] || ENV["BRAKEMAN_SKIP_LATEST"] == "1"
 
 load Gem.bin_path("brakeman", "brakeman")
