@@ -77,6 +77,11 @@ jobs:
         with:
           bundler-cache: true
 
+      - name: Build frontend assets
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
       - name: Run tests
         env:
           RAILS_ENV: test
@@ -114,6 +119,11 @@ jobs:
         uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true
+
+      - name: Build frontend assets
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
 
       - name: Run System Tests
         env:
